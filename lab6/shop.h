@@ -1,18 +1,15 @@
 #pragma once
 #include "order.h"
 #include <map>
+#include <ranges>
 #include <vector>
 
-struct ShopData {
-    std::map<int, Product> products;
-    std::map<int, Customer> customers;
-    std::map<int, std::unique_ptr<Order>> orders;
-};
-
-enum class WriteMode { create, update };
+class ShopData;
 
 class ShopCommands {
 public:
+    enum class WriteMode { create, update };
+
     explicit ShopCommands(ShopData& data) : data_(data) {}
     void saveProduct(WriteMode mode, int id, Product product);
     void saveCustomer(WriteMode mode, int id, Customer customer);
@@ -23,6 +20,40 @@ public:
     std::size_t removeMatching(const Criterion& criterion);
 private:
     ShopData& data_;
+};
+
+class ShopData {
+public:
+    using WriteMode = ShopCommands::WriteMode;
+
+    ShopData() = default;
+    ShopData(const ShopData&) = delete;
+    ShopData& operator=(const ShopData&) = delete;
+
+    void saveProduct(WriteMode mode, int id, Product product);
+    void saveCustomer(WriteMode mode, int id, Customer customer);
+    void saveOrder(WriteMode mode, int id, int customerId, int productId, OrderFactory factory);
+    void removeProduct(int id);
+    void removeCustomer(int id);
+    void removeOrder(int id);
+    std::size_t removeMatching(const Criterion& criterion);
+
+    const Product& product(int id) const;
+    const Customer& customer(int id) const;
+    const Order& order(int id) const;
+    auto orders() const noexcept {
+        return std::ranges::subrange(orders_.cbegin(), orders_.cend());
+    }
+private:
+    template<class T>
+    static void save(std::map<int, T>& table, WriteMode mode, int id, T value);
+
+    template<class T>
+    static void removeById(std::map<int, T>& table, int id);
+
+    std::map<int, Product> products_;
+    std::map<int, Customer> customers_;
+    std::map<int, std::unique_ptr<const Order>> orders_;
 };
 
 class ShopQueries {

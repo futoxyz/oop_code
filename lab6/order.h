@@ -4,14 +4,27 @@
 #include <string>
 #include <string_view>
 
-struct Product {
-    std::string name;
-    std::string category;
-    int price;
+class Product {
+public:
+    Product(std::string name, std::string category, int price);
+    const std::string& name() const noexcept { return name_; }
+    const std::string& category() const noexcept { return category_; }
+    int price() const noexcept { return price_; }
+    bool operator==(const Product&) const = default;
+    void validate() const;
+private:
+    std::string name_;
+    std::string category_;
+    int price_;
 };
 
-struct Customer {
-    std::string name;
+class Customer {
+public:
+    explicit Customer(std::string name);
+    const std::string& name() const noexcept { return name_; }
+    void validate() const;
+private:
+    std::string name_;
 };
 
 class Order {
@@ -21,9 +34,13 @@ public:
     virtual std::string_view type() const = 0;
     virtual std::int64_t total() const = 0;
 
-    const int customerId;
-    const int productId;
-    const Product product;
+    int customerId() const noexcept { return customerId_; }
+    int productId() const noexcept { return productId_; }
+    const Product& product() const noexcept { return product_; }
+private:
+    const int customerId_;
+    const int productId_;
+    const Product product_;
 };
 
 class OnlineOrder : public Order {

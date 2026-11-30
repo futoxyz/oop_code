@@ -5,6 +5,7 @@
 
 class ShopTest : public ::testing::Test {
 protected:
+    using WriteMode = ShopCommands::WriteMode;
     ShopData data;
     ShopCommands commands{data};
     ShopQueries queries{data};
@@ -12,7 +13,7 @@ protected:
     void SetUp() override {
         commands.saveProduct(WriteMode::create, 1, {"Dune", "Books", 500});
         commands.saveProduct(WriteMode::create, 2, {"Cup", "Home", 100});
-        commands.saveCustomer(WriteMode::create, 1, {"Alex"});
+        commands.saveCustomer(WriteMode::create, 1, Customer{"Alex"});
     }
 
     void addOrders() {
@@ -24,25 +25,27 @@ protected:
 
 TEST_F(ShopTest, products_and_customers_can_be_updated) {
     commands.saveProduct(WriteMode::update, 1, {"Solaris", "Books", 350});
-    commands.saveCustomer(WriteMode::update, 1, {"Sam Lee"});
-    EXPECT_EQ(queries.product(1).name, "Solaris");
-    EXPECT_EQ(queries.customer(1).name, "Sam Lee");
+    commands.saveCustomer(WriteMode::update, 1, Customer{"Sam Lee"});
+    EXPECT_EQ(queries.product(1).name(), "Solaris");
+    EXPECT_EQ(queries.customer(1).name(), "Sam Lee");
 }
 
 TEST_F(ShopTest, duplicate_id_preserves_product) {
     EXPECT_THROW(commands.saveProduct(WriteMode::create, 1, {"Other", "Home", 10}), std::invalid_argument);
-    EXPECT_EQ(queries.product(1).price, 500);
+    EXPECT_EQ(queries.product(1).price(), 500);
 }
 
 TEST_F(ShopTest, validation_rejects_invalid_inputs) {
+    EXPECT_THROW(Product("", "Office", 10), std::invalid_argument);
+    EXPECT_THROW(Product("Pen", "", 10), std::invalid_argument);
     EXPECT_THROW(commands.saveProduct(WriteMode::create, 3, {"Pen", "Office", -1}), std::invalid_argument);
-    EXPECT_THROW(commands.saveCustomer(WriteMode::create, 2, {""}), std::invalid_argument);
-    EXPECT_THROW(commands.saveCustomer(WriteMode::create, 0, {"Sam"}), std::invalid_argument);
+    EXPECT_THROW(commands.saveCustomer(WriteMode::create, 2, Customer{""}), std::invalid_argument);
+    EXPECT_THROW(commands.saveCustomer(WriteMode::create, 0, Customer{"Sam"}), std::invalid_argument);
     EXPECT_THROW(queries.product(3), std::out_of_range);
 }
 
 TEST_F(ShopTest, missing_record_cannot_be_updated_or_deleted) {
-    EXPECT_THROW(commands.saveCustomer(WriteMode::update, 9, {"Sam"}), std::out_of_range);
+    EXPECT_THROW(commands.saveCustomer(WriteMode::update, 9, Customer{"Sam"}), std::out_of_range);
     EXPECT_THROW(commands.removeOrder(9), std::out_of_range);
     EXPECT_THROW(queries.customer(9), std::out_of_range);
 }
@@ -62,7 +65,7 @@ TEST_F(ShopTest, order_requires_existing_customer_and_product) {
 TEST_F(ShopTest, updating_order_replaces_its_kind_and_product) {
     addOrders();
     commands.saveOrder(WriteMode::update, 1, 1, 2, makeOrder<OfflineOrder>);
-    EXPECT_EQ(queries.order(1).productId, 2);
+    EXPECT_EQ(queries.order(1).productId(), 2);
     EXPECT_EQ(queries.order(1).type(), "offline");
     EXPECT_EQ(queries.order(1).total(), 100);
 }
@@ -70,6 +73,23 @@ TEST_F(ShopTest, updating_order_replaces_its_kind_and_product) {
 TEST_F(ShopTest, failed_update_keeps_original_order) {
     addOrders();
     EXPECT_THROW(commands.saveOrder(WriteMode::update, 1, 4, 2, makeOrder<OfflineOrder>), std::out_of_range);
+    EXPECT_EQ(queries.order(1).total(), 700);
+}
+
+TEST_F(ShopTest, factory_cannot_replace_customer_or_product_data) {
+    addOrders();
+    const OrderFactory wrongCustomer = [](int, int productId, const Product& product)
+        -> std::unique_ptr<Order> {
+        return std::make_unique<OfflineOrder>(99, productId, product);
+    };
+    const OrderFactory wrongProduct = [](int customerId, int productId, const Product& product)
+        -> std::unique_ptr<Order> {
+        return std::make_unique<OfflineOrder>(
+            customerId, productId, Product(product.name(), product.category(), 0));
+    };
+    EXPECT_THROW(commands.saveOrder(WriteMode::update, 1, 1, 1, wrongCustomer), std::invalid_argument);
+    EXPECT_THROW(commands.saveOrder(WriteMode::update, 1, 1, 1, wrongProduct), std::invalid_argument);
+    EXPECT_EQ(queries.order(1).customerId(), 1);
     EXPECT_EQ(queries.order(1).total(), 700);
 }
 
@@ -115,6 +135,20 @@ TEST_F(ShopTest, conditional_removal_only_deletes_matches) {
     EXPECT_EQ(queries.top(9), (std::vector<int>{2}));
 }
 
+TEST_F(ShopTest, throwing_criterion_leaves_all_orders_in_place) {
+    class FailingCriterion : public Criterion {
+    public:
+        bool matches(const Order& order) const override {
+            if (order.total() == 100) throw std::runtime_error("Filter failed");
+            return true;
+        }
+    };
+
+    addOrders();
+    EXPECT_THROW(commands.removeMatching(FailingCriterion{}), std::runtime_error);
+    EXPECT_EQ(queries.top(3), (std::vector<int>{1, 3, 2}));
+}
+
 TEST_F(ShopTest, linked_rows_can_be_deleted_after_the_order) {
     commands.saveOrder(WriteMode::create, 1, 1, 1, makeOrder<OfflineOrder>);
     EXPECT_THROW(commands.removeProduct(1), std::logic_error);
@@ -141,7 +175,7 @@ TEST_F(ShopTest, custom_order_and_criterion_use_existing_services) {
     };
     class ByCustomer : public Criterion {
     public:
-        bool matches(const Order& order) const override { return order.customerId == 1; }
+        bool matches(const Order& order) const override { return order.customerId() == 1; }
     };
     commands.saveOrder(WriteMode::create, 1, 1, 1, makeOrder<GiftOrder>);
     EXPECT_EQ(queries.order(1).total(), 0);

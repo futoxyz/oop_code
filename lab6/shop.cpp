@@ -4,95 +4,135 @@
 #include <stdexcept>
 #include <utility>
 
-namespace {
 template<class T>
-void save(std::map<int, T>& table, WriteMode mode, int id, T value) {
+void ShopData::save(std::map<int, T>& table, WriteMode mode, int id, T value) {
     if (id <= 0) throw std::invalid_argument("ID must be positive");
-    if (mode == WriteMode::update) {
+    switch (mode) {
+    case WriteMode::update:
         table.at(id) = std::move(value);
-    } else if (!table.try_emplace(id, std::move(value)).second) {
-        throw std::invalid_argument("Duplicate ID");
+        return;
+    case WriteMode::create:
+        if (!table.try_emplace(id, std::move(value)).second) {
+            throw std::invalid_argument("Duplicate ID");
+        }
+        return;
     }
+    throw std::invalid_argument("Unknown write mode");
 }
 
 template<class T>
-void removeById(std::map<int, T>& table, int id) {
+void ShopData::removeById(std::map<int, T>& table, int id) {
     if (table.erase(id) == 0) throw std::out_of_range("ID not found");
 }
+
+void ShopData::saveProduct(WriteMode mode, int id, Product product) {
+    product.validate();
+    save(products_, mode, id, std::move(product));
 }
 
-void ShopCommands::saveProduct(WriteMode mode, int id, Product product) {
-    if (product.name.empty() || product.category.empty() || product.price < 0) {
-        throw std::invalid_argument("Product needs a name, category and nonnegative price");
+void ShopData::saveCustomer(WriteMode mode, int id, Customer customer) {
+    customer.validate();
+    save(customers_, mode, id, std::move(customer));
+}
+
+void ShopData::saveOrder(WriteMode mode, int id, int customerId, int productId,
+                         OrderFactory factory) {
+    if (!customers_.contains(customerId)) throw std::out_of_range("Customer not found");
+    if (!products_.contains(productId)) throw std::out_of_range("Product not found");
+    if (!factory) throw std::invalid_argument("Missing order factory");
+    const Product product = products_.at(productId);
+    std::unique_ptr<const Order> order = factory(customerId, productId, product);
+    if (!order) throw std::invalid_argument("Factory returned an empty order");
+    if (order->customerId() != customerId || order->productId() != productId ||
+        order->product() != product) {
+        throw std::invalid_argument("Factory returned an order with different customer or product data");
     }
-    save(data_.products, mode, id, std::move(product));
+    save(orders_, mode, id, std::move(order));
+}
+
+void ShopData::removeProduct(int id) {
+    if (std::any_of(orders_.begin(), orders_.end(),
+                    [id](const auto& row) { return row.second->productId() == id; })) {
+        throw std::logic_error("Product is used by an order");
+    }
+    removeById(products_, id);
+}
+
+void ShopData::removeCustomer(int id) {
+    if (std::any_of(orders_.begin(), orders_.end(),
+                    [id](const auto& row) { return row.second->customerId() == id; })) {
+        throw std::logic_error("Customer is used by an order");
+    }
+    removeById(customers_, id);
+}
+
+void ShopData::removeOrder(int id) { removeById(orders_, id); }
+
+std::size_t ShopData::removeMatching(const Criterion& criterion) {
+    std::vector<decltype(orders_)::const_iterator> matches;
+    for (auto it = orders_.cbegin(); it != orders_.cend(); ++it) {
+        if (criterion.matches(*it->second)) {
+            matches.push_back(it);
+        }
+    }
+    for (auto it : matches) {
+        orders_.erase(it);
+    }
+    return matches.size();
+}
+
+const Product& ShopData::product(int id) const { return products_.at(id); }
+const Customer& ShopData::customer(int id) const { return customers_.at(id); }
+const Order& ShopData::order(int id) const { return *orders_.at(id); }
+
+void ShopCommands::saveProduct(WriteMode mode, int id, Product product) {
+    data_.saveProduct(mode, id, std::move(product));
 }
 
 void ShopCommands::saveCustomer(WriteMode mode, int id, Customer customer) {
-    if (customer.name.empty()) throw std::invalid_argument("Customer name is empty");
-    save(data_.customers, mode, id, std::move(customer));
+    data_.saveCustomer(mode, id, std::move(customer));
 }
 
 void ShopCommands::saveOrder(WriteMode mode, int id, int customerId, int productId,
                              OrderFactory factory) {
-    if (!data_.customers.contains(customerId)) throw std::out_of_range("Customer not found");
-    if (!data_.products.contains(productId)) throw std::out_of_range("Product not found");
-    if (!factory) throw std::invalid_argument("Missing order factory");
-    auto order = factory(customerId, productId, data_.products.at(productId));
-    if (!order) throw std::invalid_argument("Factory returned an empty order");
-    save(data_.orders, mode, id, std::move(order));
+    data_.saveOrder(mode, id, customerId, productId, factory);
 }
 
-void ShopCommands::removeProduct(int id) {
-    if (std::any_of(data_.orders.begin(), data_.orders.end(),
-                    [id](const auto& row) { return row.second->productId == id; })) {
-        throw std::logic_error("Product is used by an order");
-    }
-    removeById(data_.products, id);
-}
-
-void ShopCommands::removeCustomer(int id) {
-    if (std::any_of(data_.orders.begin(), data_.orders.end(),
-                    [id](const auto& row) { return row.second->customerId == id; })) {
-        throw std::logic_error("Customer is used by an order");
-    }
-    removeById(data_.customers, id);
-}
-
-void ShopCommands::removeOrder(int id) { removeById(data_.orders, id); }
+void ShopCommands::removeProduct(int id) { data_.removeProduct(id); }
+void ShopCommands::removeCustomer(int id) { data_.removeCustomer(id); }
+void ShopCommands::removeOrder(int id) { data_.removeOrder(id); }
 
 std::size_t ShopCommands::removeMatching(const Criterion& criterion) {
-    return std::erase_if(data_.orders, [&](const auto& row) {
-        return criterion.matches(*row.second);
-    });
+    return data_.removeMatching(criterion);
 }
 
-const Product& ShopQueries::product(int id) const { return data_.products.at(id); }
-const Customer& ShopQueries::customer(int id) const { return data_.customers.at(id); }
-const Order& ShopQueries::order(int id) const { return *data_.orders.at(id); }
+const Product& ShopQueries::product(int id) const { return data_.product(id); }
+const Customer& ShopQueries::customer(int id) const { return data_.customer(id); }
+const Order& ShopQueries::order(int id) const { return data_.order(id); }
 
 std::vector<int> ShopQueries::select(const Criterion& criterion) const {
     std::vector<int> ids;
-    for (const auto& [id, order] : data_.orders) {
+    for (const auto& [id, order] : data_.orders()) {
         if (criterion.matches(*order)) ids.push_back(id);
     }
     return ids;
 }
 
 std::size_t ShopQueries::count(const Criterion& criterion) const {
-    return std::count_if(data_.orders.begin(), data_.orders.end(), [&](const auto& row) {
+    return std::ranges::count_if(data_.orders(), [&](const auto& row) {
         return criterion.matches(*row.second);
     });
 }
 
 std::int64_t ShopQueries::sum() const {
-    return std::accumulate(data_.orders.begin(), data_.orders.end(), std::int64_t{0},
+    const auto orders = data_.orders();
+    return std::accumulate(orders.begin(), orders.end(), std::int64_t{0},
                            [](auto total, const auto& row) { return total + row.second->total(); });
 }
 
 std::vector<int> ShopQueries::top(std::size_t n) const {
     std::vector<int> ids;
-    for (const auto& row : data_.orders) ids.push_back(row.first);
+    for (const auto& row : data_.orders()) ids.push_back(row.first);
     n = std::min(n, ids.size());
     std::partial_sort(ids.begin(), ids.begin() + n, ids.end(), [&](int a, int b) {
         const auto first = order(a).total();

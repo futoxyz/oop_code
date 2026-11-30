@@ -50,9 +50,9 @@ std::unique_ptr<Criterion> readCategory() {
 }
 
 void printOrder(int id, const Order& order) {
-    std::cout << '#' << id << ' ' << order.type() << ", customer #" << order.customerId
-              << ", product #" << order.productId << ' ' << order.product.name
-              << " (" << order.product.category << "), total " << order.total() << " rub\n";
+    std::cout << '#' << id << ' ' << order.type() << ", customer #" << order.customerId()
+              << ", product #" << order.productId() << ' ' << order.product().name()
+              << " (" << order.product().category() << "), total " << order.total() << " rub\n";
 }
 
 void printOrders(const ShopQueries& queries, const std::vector<int>& ids) {
@@ -62,6 +62,7 @@ void printOrders(const ShopQueries& queries, const std::vector<int>& ids) {
 }
 
 int main() {
+    using WriteMode = ShopCommands::WriteMode;
     const Options<OrderFactory> types = {
         {"Online order", makeOrder<OnlineOrder>},
         {"Offline order", makeOrder<OfflineOrder>}
@@ -94,7 +95,7 @@ int main() {
             }
             case 2: {
                 const auto& p = queries.product(readNumber("Product ID"));
-                std::cout << p.name << " (" << p.category << "), " << p.price << " rub\n";
+                std::cout << p.name() << " (" << p.category() << "), " << p.price() << " rub\n";
                 break;
             }
             case 4: commands.removeProduct(readNumber("Product ID")); break;
@@ -102,10 +103,10 @@ int main() {
             case 7: {
                 int id = readNumber("Customer ID");
                 commands.saveCustomer(action == 5 ? WriteMode::create : WriteMode::update,
-                                      id, {readLine("Name")});
+                                      id, Customer{readLine("Name")});
                 break;
             }
-            case 6: std::cout << queries.customer(readNumber("Customer ID")).name << '\n'; break;
+            case 6: std::cout << queries.customer(readNumber("Customer ID")).name() << '\n'; break;
             case 8: commands.removeCustomer(readNumber("Customer ID")); break;
             case 9:
             case 11: {
