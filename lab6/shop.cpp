@@ -35,17 +35,20 @@ void ShopData::saveCustomer(WriteMode mode, int id, Customer customer) {
     save(customers_, mode, id, std::move(customer));
 }
 
-void ShopData::saveOrder(WriteMode mode, int id, int customerId, int productId,
-                         OrderFactory factory) {
+const Product& ShopData::productForOrder(int customerId, int productId) const {
     if (!customers_.contains(customerId)) throw std::out_of_range("Customer not found");
-    if (!products_.contains(productId)) throw std::out_of_range("Product not found");
-    if (!factory) throw std::invalid_argument("Missing order factory");
-    const Product product = products_.at(productId);
-    std::unique_ptr<const Order> order = factory(customerId, productId, product);
-    if (!order) throw std::invalid_argument("Factory returned an empty order");
+    const auto product = products_.find(productId);
+    if (product == products_.end()) throw std::out_of_range("Product not found");
+    return product->second;
+}
+
+void ShopData::saveOrder(WriteMode mode, int id, int customerId, int productId,
+                         std::unique_ptr<const Order> order) {
+    const Product& product = productForOrder(customerId, productId);
+    if (!order) throw std::invalid_argument("Order is empty");
     if (order->customerId() != customerId || order->productId() != productId ||
         order->product() != product) {
-        throw std::invalid_argument("Factory returned an order with different customer or product data");
+        throw std::invalid_argument("Order contains different customer or product data");
     }
     save(orders_, mode, id, std::move(order));
 }
@@ -95,7 +98,10 @@ void ShopCommands::saveCustomer(WriteMode mode, int id, Customer customer) {
 
 void ShopCommands::saveOrder(WriteMode mode, int id, int customerId, int productId,
                              OrderFactory factory) {
-    data_.saveOrder(mode, id, customerId, productId, factory);
+    const Product product = data_.productForOrder(customerId, productId);
+    if (!factory) throw std::invalid_argument("Missing order factory");
+    auto order = factory(customerId, productId, product);
+    data_.saveOrder(mode, id, customerId, productId, std::move(order));
 }
 
 void ShopCommands::removeProduct(int id) { data_.removeProduct(id); }

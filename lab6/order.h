@@ -43,14 +43,14 @@ private:
     const Product product_;
 };
 
-class OnlineOrder : public Order {
+class OnlineOrder final : public Order {
 public:
     using Order::Order;
     std::string_view type() const override;
     std::int64_t total() const override;
 };
 
-class OfflineOrder : public Order {
+class OfflineOrder final : public Order {
 public:
     using Order::Order;
     std::string_view type() const override;
@@ -70,7 +70,7 @@ public:
     virtual bool matches(const Order& order) const = 0;
 };
 
-class PriceRange : public Criterion {
+class PriceRange final : public Criterion {
 public:
     PriceRange(std::int64_t low, std::int64_t high);
     bool matches(const Order& order) const override;
@@ -79,7 +79,7 @@ private:
     std::int64_t high_;
 };
 
-class ByCategory : public Criterion {
+class ByCategory final : public Criterion {
 public:
     explicit ByCategory(std::string category);
     bool matches(const Order& order) const override;

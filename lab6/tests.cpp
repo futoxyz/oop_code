@@ -2,6 +2,7 @@
 #include <gtest/gtest.h>
 #include <limits>
 #include <stdexcept>
+#include <utility>
 
 class ShopTest : public ::testing::Test {
 protected:
@@ -89,6 +90,14 @@ TEST_F(ShopTest, factory_cannot_replace_customer_or_product_data) {
     };
     EXPECT_THROW(commands.saveOrder(WriteMode::update, 1, 1, 1, wrongCustomer), std::invalid_argument);
     EXPECT_THROW(commands.saveOrder(WriteMode::update, 1, 1, 1, wrongProduct), std::invalid_argument);
+    EXPECT_EQ(queries.order(1).customerId(), 1);
+    EXPECT_EQ(queries.order(1).total(), 700);
+}
+
+TEST_F(ShopTest, direct_storage_write_checks_order_links) {
+    addOrders();
+    auto order = std::make_unique<OfflineOrder>(99, 1, data.product(1));
+    EXPECT_THROW(data.saveOrder(WriteMode::update, 1, 1, 1, std::move(order)), std::invalid_argument);
     EXPECT_EQ(queries.order(1).customerId(), 1);
     EXPECT_EQ(queries.order(1).total(), 700);
 }

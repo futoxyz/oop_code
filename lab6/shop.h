@@ -3,10 +3,11 @@
 #include <map>
 #include <ranges>
 #include <vector>
+#include <memory>
 
 class ShopData;
 
-class ShopCommands {
+class ShopCommands final {
 public:
     enum class WriteMode { create, update };
 
@@ -22,7 +23,7 @@ private:
     ShopData& data_;
 };
 
-class ShopData {
+class ShopData final {
 public:
     using WriteMode = ShopCommands::WriteMode;
 
@@ -32,7 +33,8 @@ public:
 
     void saveProduct(WriteMode mode, int id, Product product);
     void saveCustomer(WriteMode mode, int id, Customer customer);
-    void saveOrder(WriteMode mode, int id, int customerId, int productId, OrderFactory factory);
+    void saveOrder(WriteMode mode, int id, int customerId, int productId,
+                   std::unique_ptr<const Order> order);
     void removeProduct(int id);
     void removeCustomer(int id);
     void removeOrder(int id);
@@ -41,6 +43,7 @@ public:
     const Product& product(int id) const;
     const Customer& customer(int id) const;
     const Order& order(int id) const;
+    const Product& productForOrder(int customerId, int productId) const;
     auto orders() const noexcept {
         return std::ranges::subrange(orders_.cbegin(), orders_.cend());
     }
@@ -56,7 +59,7 @@ private:
     std::map<int, std::unique_ptr<const Order>> orders_;
 };
 
-class ShopQueries {
+class ShopQueries final {
 public:
     explicit ShopQueries(const ShopData& data) : data_(data) {}
     const Product& product(int id) const;
