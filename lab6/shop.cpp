@@ -149,15 +149,3 @@ double ShopQueries::sum() const {
                            [](auto total, const auto& row) { return total + row.second->total(); });
 }
 
-std::vector<int> ShopQueries::top(std::size_t n) const {
-    std::vector<int> ids;
-    for (const auto& row : data_.orders()) ids.push_back(row.first);
-    n = std::min(n, ids.size());
-    std::partial_sort(ids.begin(), ids.begin() + n, ids.end(), [&](int a, int b) {
-        const auto first = order(a).total();
-        const auto second = order(b).total();
-        return first == second ? a < b : first > second;
-    });
-    ids.resize(n);
-    return ids;
-}

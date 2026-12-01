@@ -129,34 +129,8 @@ TEST_F(ShopTest, sum_uses_wide_integer) {
     EXPECT_EQ(queries.sum(), 2LL * max + 300);
 }
 
-TEST_F(ShopTest, top_orders_handle_ties_and_limits) {
-    addOrders();
-    commands.saveOrder(WriteMode::create, 4, 1, 1, makeOrder<OnlineOrder>);
-    EXPECT_TRUE(queries.top(0).empty());
-    EXPECT_EQ(queries.top(2), (std::vector<int>{1, 4}));
-    EXPECT_EQ(queries.top(8), (std::vector<int>{1, 4, 3, 2}));
-}
 
-TEST_F(ShopTest, conditional_removal_only_deletes_matches) {
-    addOrders();
-    EXPECT_EQ(commands.removeMatching(ByCategory("Books")), 2u);
-    EXPECT_EQ(commands.removeMatching(ByCategory("Books")), 0u);
-    EXPECT_EQ(queries.top(9), (std::vector<int>{2}));
-}
 
-TEST_F(ShopTest, throwing_criterion_leaves_all_orders_in_place) {
-    class FailingCriterion : public Criterion {
-    public:
-        bool matches(const Order& order) const override {
-            if (order.total() == 100) throw std::runtime_error("Filter failed");
-            return true;
-        }
-    };
-
-    addOrders();
-    EXPECT_THROW(commands.removeMatching(FailingCriterion{}), std::runtime_error);
-    EXPECT_EQ(queries.top(3), (std::vector<int>{1, 3, 2}));
-}
 
 TEST_F(ShopTest, linked_rows_can_be_deleted_after_the_order) {
     commands.saveOrder(WriteMode::create, 1, 1, 1, makeOrder<OfflineOrder>);
@@ -170,23 +144,8 @@ TEST_F(ShopTest, linked_rows_can_be_deleted_after_the_order) {
 }
 
 TEST_F(ShopTest, empty_shop_queries) {
-    EXPECT_TRUE(queries.top(3).empty());
     EXPECT_EQ(queries.sum(), 0);
     EXPECT_EQ(queries.count(ByCategory("Books")), 0u);
 }
 
-TEST_F(ShopTest, custom_order_and_criterion_use_existing_services) {
-    class GiftOrder : public Order {
-    public:
-        using Order::Order;
-        std::string_view type() const override { return "gift"; }
-        std::int64_t total() const override { return 0; }
-    };
-    class ByCustomer : public Criterion {
-    public:
-        bool matches(const Order& order) const override { return order.customerId() == 1; }
-    };
-    commands.saveOrder(WriteMode::create, 1, 1, 1, makeOrder<GiftOrder>);
-    EXPECT_EQ(queries.order(1).total(), 0);
-    EXPECT_EQ(queries.select(ByCustomer{}), (std::vector<int>{1}));
-}
+

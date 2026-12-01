@@ -70,7 +70,6 @@ public:
     std::vector<int> select(const Criterion& criterion) const;
     std::size_t count(const Criterion& criterion) const;
     double sum() const;
-    std::vector<int> top(std::size_t n) const;
 private:
     const ShopData& data_;
 };
