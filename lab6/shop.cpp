@@ -143,9 +143,9 @@ std::size_t ShopQueries::count(const Criterion& criterion) const {
     });
 }
 
-std::int64_t ShopQueries::sum() const {
+double ShopQueries::sum() const {
     const auto orders = data_.orders();
-    return std::accumulate(orders.begin(), orders.end(), std::int64_t{0},
+    return std::accumulate(orders.begin(), orders.end(), double{0},
                            [](auto total, const auto& row) { return total + row.second->total(); });
 }
 

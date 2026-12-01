@@ -28,12 +28,12 @@ Order::Order(int customerId, int productId, const Product& product)
     : customerId_(customerId), productId_(productId), product_(product) {}
 
 std::string_view OnlineOrder::type() const { return "online"; }
-std::int64_t OnlineOrder::total() const {
-    return static_cast<std::int64_t>(product().price()) + 200;
+double OnlineOrder::total() const {
+    return static_cast<double>(product().price()) + 200;
 }
 
 std::string_view OfflineOrder::type() const { return "offline"; }
-std::int64_t OfflineOrder::total() const { return product().price(); }
+double OfflineOrder::total() const { return product().price(); }
 
 PriceRange::PriceRange(double low, double high) : low_(low), high_(high) {
     if (low < eps_ || low > high - eps_) {

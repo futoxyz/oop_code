@@ -1,5 +1,4 @@
 #pragma once
-#include <cstdint>
 #include <memory>
 #include <string>
 #include <string_view>
@@ -32,7 +31,7 @@ public:
     Order(int customerId, int productId, const Product& product);
     virtual ~Order() = default;
     virtual std::string_view type() const = 0;
-    virtual std::int64_t total() const = 0;
+    virtual double total() const = 0;
 
     int customerId() const noexcept { return customerId_; }
     int productId() const noexcept { return productId_; }
@@ -47,14 +46,14 @@ class OnlineOrder final : public Order {
 public:
     using Order::Order;
     std::string_view type() const override;
-    std::int64_t total() const override;
+    double total() const override;
 };
 
 class OfflineOrder final : public Order {
 public:
     using Order::Order;
     std::string_view type() const override;
-    std::int64_t total() const override;
+    double total() const override;
 };
 
 using OrderFactory = std::unique_ptr<Order> (*)(int, int, const Product&);
