@@ -6,16 +6,16 @@
 
 class Product final {
 public:
-    Product(std::string name, std::string category, int price);
+    Product(std::string name, std::string category, double price);
     const std::string& name() const noexcept { return name_; }
     const std::string& category() const noexcept { return category_; }
-    int price() const noexcept { return price_; }
+    double price() const noexcept { return price_; }
     bool operator==(const Product&) const = default;
     void validate() const;
 private:
     std::string name_;
     std::string category_;
-    int price_;
+    double price_;
 };
 
 class Customer final {
@@ -72,11 +72,11 @@ public:
 
 class PriceRange final : public Criterion {
 public:
-    PriceRange(std::int64_t low, std::int64_t high);
+    PriceRange(double low, double high);
     bool matches(const Order& order) const override;
 private:
-    std::int64_t low_;
-    std::int64_t high_;
+    double low_;
+    double high_;
 };
 
 class ByCategory final : public Criterion {

@@ -2,13 +2,16 @@
 #include <stdexcept>
 #include <utility>
 
-Product::Product(std::string name, std::string category, int price)
+static double eps_ = 1e-9;
+
+
+Product::Product(std::string name, std::string category, double price)
     : name_(std::move(name)), category_(std::move(category)), price_(price) {
     validate();
 }
 
 void Product::validate() const {
-    if (name_.empty() || category_.empty() || price_ < 0) {
+    if (name_.empty() || category_.empty() || price_ < eps_) {
         throw std::invalid_argument("Product needs a name, category and nonnegative price");
     }
 }
@@ -32,15 +35,15 @@ std::int64_t OnlineOrder::total() const {
 std::string_view OfflineOrder::type() const { return "offline"; }
 std::int64_t OfflineOrder::total() const { return product().price(); }
 
-PriceRange::PriceRange(std::int64_t low, std::int64_t high) : low_(low), high_(high) {
-    if (low < 0 || low > high) {
+PriceRange::PriceRange(double low, double high) : low_(low), high_(high) {
+    if (low < eps_ || low > high - eps_) {
         throw std::invalid_argument("Invalid price range");
     }
 }
 
 bool PriceRange::matches(const Order& order) const {
     const auto price = order.total();
-    return low_ <= price && price <= high_;
+    return low_ - eps_ < price && price < high_ + eps_;
 }
 
 ByCategory::ByCategory(std::string category) : category_(std::move(category)) {}
