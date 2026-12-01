@@ -4,7 +4,7 @@
 #include <string>
 #include <string_view>
 
-class Product {
+class Product final {
 public:
     Product(std::string name, std::string category, int price);
     const std::string& name() const noexcept { return name_; }
@@ -18,7 +18,7 @@ private:
     int price_;
 };
 
-class Customer {
+class Customer final {
 public:
     explicit Customer(std::string name);
     const std::string& name() const noexcept { return name_; }
