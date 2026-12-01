@@ -30,6 +30,8 @@ public:
     ShopData() = default;
     ShopData(const ShopData&) = delete;
     ShopData& operator=(const ShopData&) = delete;
+    ShopData(ShopData&& other) noexcept;
+    ShopData& operator=(ShopData&& other) noexcept;
 
     void saveProduct(WriteMode mode, int id, Product product);
     void saveCustomer(WriteMode mode, int id, Customer customer);

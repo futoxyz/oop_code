@@ -20,6 +20,19 @@ void ShopData::save(std::map<int, T>& table, WriteMode mode, int id, T value) {
     throw std::invalid_argument("Unknown write mode");
 }
 
+ShopData::ShopData(ShopData&& other) noexcept :
+    products_(std::move(other.products_)), customers_(std::move(other.customers_)),
+    orders_(std::move(other.orders_)) {}
+
+ShopData& ShopData::operator=(ShopData&& other) noexcept {
+    if (this != &other) {
+        products_ = std::move(other.products_);
+        customers_ = std::move(other.customers_);
+        orders_ = std::move(other.orders_);
+    }
+    return *this;
+}
+
 template<class T>
 void ShopData::removeById(std::map<int, T>& table, int id) {
     if (table.erase(id) == 0) throw std::out_of_range("ID not found");
